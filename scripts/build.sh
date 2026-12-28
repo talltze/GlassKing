@@ -57,6 +57,13 @@ cp LICENSE "$APP/LICENSE"
 cp Resources/AppLogo.png "$APP/AppLogo.png"
 cp Resources/GitHubMark.png "$APP/GitHubMark.png"
 cp Resources/CoolapkIcon.png "$APP/CoolapkIcon.png"
+cp Resources/iOS27Wallpaper.jpg "$APP/iOS27Wallpaper.jpg"
+cp Resources/iOS27WallpaperLight.jpg "$APP/iOS27WallpaperLight.jpg"
+for dic in Resources/DockIcons/*.png; do
+  [ -f "$dic" ] || continue
+  base="$(basename "$dic" .png)"
+  cp "$dic" "$APP/DockIcon_${base}.png"
+done
 for ic in Resources/AppIcons/*.png; do
   [ -f "$ic" ] || continue
   base="$(basename "$ic" .png)"

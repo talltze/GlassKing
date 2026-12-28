@@ -53,7 +53,6 @@ struct HomeView: View {
                                     removal: .opacity
                                 ))
                         }
-                        noticeRibbon
                         moduleList
                     }
                     .padding(.horizontal, 16)
@@ -372,23 +371,7 @@ struct HomeView: View {
         .scrollClipDisabled()
     }
 
-    // MARK: - 提醒条与批量进度
-
-    private var noticeRibbon: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.subheadline)
-                .foregroundStyle(.orange)
-            Text("操作前请先从多任务界面彻底划掉目标应用，写入后再重新打开。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .gkGlassSurface(cornerRadius: 16, interactive: false, clear: true, tint: Color.orange.opacity(0.08))
-    }
+    // MARK: - 批量进度提示条
 
     private var batchBanner: some View {
         HStack(spacing: 10) {

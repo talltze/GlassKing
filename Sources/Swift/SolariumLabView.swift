@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import UIKit
 import Darwin
 
 struct SolariumSwitchSpec: Identifiable {
@@ -501,9 +502,26 @@ enum SolariumStoreEngine {
     }
 }
 
-// MARK: - 顶部实时液态玻璃微缩预览（参考 Facet LiquidGlassLivePreview）
+// MARK: - 顶部实时液态玻璃微缩预览（iOS 27 同图案明暗自适应壁纸 + 原生搜索胶囊与 4 图标液态玻璃程序坞）
+
+private enum SolariumAssetCache {
+    static let darkWallpaper: UIImage? = load("iOS27Wallpaper", ext: "jpg")
+    static let lightWallpaper: UIImage? = load("iOS27WallpaperLight", ext: "jpg")
+    static let dockPhone: UIImage? = load("DockIcon_phone", ext: "png")
+    static let dockSafari: UIImage? = load("DockIcon_safari", ext: "png")
+    static let dockMessages: UIImage? = load("DockIcon_messages", ext: "png")
+    static let dockMusic: UIImage? = load("DockIcon_music", ext: "png")
+
+    private static func load(_ name: String, ext: String) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext) else { return nil }
+        return UIImage(contentsOfFile: url.path)
+    }
+}
 
 private struct SolariumLivePreviewCard: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var cardWidth: CGFloat = 368
+
     let disabled: Bool
     let fallbackGray: Bool
     let dockGlassOff: Bool
@@ -514,8 +532,11 @@ private struct SolariumLivePreviewCard: View {
     let shadowsOff: Bool
     let dockShadowOff: Bool
     let flatIcons: Bool
+    let customOptical: Bool
     let rimAlpha: Double
     let borderLineWidth: Double
+
+    private var isDark: Bool { scheme == .dark }
 
     private var effectiveRimAlpha: Double {
         var v = rimAlpha
@@ -524,7 +545,16 @@ private struct SolariumLivePreviewCard: View {
         return max(0.0, min(0.85, v))
     }
 
-    private var bannerRim: Double {
+    private var useNativeSearchGlass: Bool {
+        !disabled && !fallbackGray && !globalSpecularOff && !outerRefractionOff && !hdrOff && !customOptical
+    }
+
+    private var useNativeDockGlass: Bool {
+        !disabled && !fallbackGray && !dockGlassOff && !dockSpecularOff && !globalSpecularOff
+            && !outerRefractionOff && !hdrOff && !customOptical
+    }
+
+    private var searchRim: Double {
         (disabled || fallbackGray || globalSpecularOff) ? 0 : effectiveRimAlpha
     }
 
@@ -532,103 +562,184 @@ private struct SolariumLivePreviewCard: View {
         (disabled || fallbackGray || dockGlassOff || dockSpecularOff || globalSpecularOff) ? 0 : effectiveRimAlpha
     }
 
-    var body: some View {
-        VStack(spacing: 14) {
-            // 模拟悬浮液态玻璃卡片
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay {
-                        if !flatIcons {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.45), lineWidth: 0.75)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(GKBrand.name).font(.subheadline.weight(.semibold))
-                    Text("实时预览：高光描边、阴影与材质变化")
-                        .font(.caption)
-                        .opacity(0.88)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(13)
-            .background {
-                surfaceFill(isDock: false, cornerRadius: 20, rimOpacity: bannerRim)
-            }
-            .shadow(color: .black.opacity(shadowsOff ? 0 : 0.22), radius: 10, y: 5)
+    private var animSignature: String {
+        "\(isDark)\(disabled)\(fallbackGray)\(dockGlassOff)\(dockSpecularOff)\(globalSpecularOff)\(outerRefractionOff)\(hdrOff)\(shadowsOff)\(dockShadowOff)\(flatIcons)\(customOptical)\(Int(rimAlpha * 100))\(Int(borderLineWidth * 100))"
+    }
 
-            // 模拟主屏幕 Dock 栏
-            HStack(spacing: 16) {
-                ForEach(["phone.fill", "safari.fill", "message.fill", "music.note"], id: \.self) { icon in
-                    Image(systemName: icon)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(.white.opacity(0.20), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                        .overlay {
-                            if !flatIcons {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.40), lineWidth: 0.7)
-                            }
-                        }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background {
-                surfaceFill(isDock: true, cornerRadius: 24, rimOpacity: dockRim)
-            }
-            .shadow(color: .black.opacity((shadowsOff || dockShadowOff) ? 0 : 0.22), radius: 10, y: 5)
+    var body: some View {
+        VStack(spacing: 18) {
+            // 顶部居中：iOS 原生主屏幕「搜索」液态玻璃胶囊
+            searchPill
+
+            // 底部：iOS 原生 4 图标液态玻璃程序坞（电话 / Safari / 信息 / 音乐）
+            nativeDock
         }
-        .foregroundStyle(.white)
-        .padding(16)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(red: 0.14, green: 0.36, blue: 0.82),
-                    Color(red: 0.36, green: 0.24, blue: 0.74),
-                    Color(red: 0.12, green: 0.58, blue: 0.78)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { newWidth in
+            if newWidth > 0 { cardWidth = newWidth }
+        }
+        .background {
+            // 背景：跟随系统明暗模式自动切换 iOS 27 浅色 / 深色波形壁纸
+            wallpaperBackground
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.12), lineWidth: 0.75)
         )
-        .animation(.easeInOut(duration: 0.2), value: disabled)
-        .animation(.easeInOut(duration: 0.2), value: fallbackGray)
-        .animation(.easeInOut(duration: 0.2), value: dockGlassOff)
-        .animation(.easeInOut(duration: 0.2), value: dockSpecularOff)
-        .animation(.easeInOut(duration: 0.2), value: globalSpecularOff)
-        .animation(.easeInOut(duration: 0.2), value: outerRefractionOff)
-        .animation(.easeInOut(duration: 0.2), value: hdrOff)
-        .animation(.easeInOut(duration: 0.2), value: shadowsOff)
-        .animation(.easeInOut(duration: 0.2), value: dockShadowOff)
-        .animation(.easeInOut(duration: 0.2), value: flatIcons)
+        .animation(.easeInOut(duration: 0.22), value: animSignature)
     }
 
     @ViewBuilder
-    private func surfaceFill(isDock: Bool, cornerRadius: CGFloat, rimOpacity: Double) -> some View {
+    private var wallpaperBackground: some View {
+        if let wp = (isDark ? SolariumAssetCache.darkWallpaper : SolariumAssetCache.lightWallpaper) {
+            GeometryReader { geo in
+                Image(uiImage: wp)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+            }
+        } else {
+            LinearGradient(
+                colors: isDark
+                    ? [
+                        Color(red: 0.11, green: 0.10, blue: 0.15),
+                        Color(red: 0.22, green: 0.19, blue: 0.29),
+                        Color(red: 0.14, green: 0.13, blue: 0.19)
+                    ]
+                    : [
+                        Color(red: 0.25, green: 0.23, blue: 0.22),
+                        Color(red: 0.48, green: 0.45, blue: 0.43),
+                        Color(red: 0.78, green: 0.75, blue: 0.73)
+                    ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var searchPill: some View {
+        let label = HStack(spacing: 4) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+            Text("搜索")
+                .font(.system(size: 12.5, weight: .medium))
+        }
+        .foregroundStyle(Color.white.opacity(0.94))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6.5)
+
+        let shadowAlpha: Double = shadowsOff ? 0 : (isDark ? 0.24 : 0.18)
+        if useNativeSearchGlass {
+            label
+                .glassEffect(.clear, in: Capsule())
+                .shadow(color: .black.opacity(shadowAlpha), radius: 8, y: 4)
+        } else {
+            label
+                .background {
+                    parametricSurface(isDock: false, cornerRadius: 99, rimOpacity: searchRim)
+                }
+                .shadow(color: .black.opacity(shadowAlpha), radius: 8, y: 4)
+        }
+    }
+
+    @ViewBuilder
+    private var nativeDock: some View {
+        // 严格还原 iOS 原生程序坞比例：图标 : 间距 : 左右边距 ≈ 1.00 : 0.50 : 0.41，同心圆角
+        let dockW = min(max(cardWidth - 28, 280), 384)
+        let iconSize = (dockW / 6.35).rounded()
+        let hPad = (iconSize * 0.41).rounded()
+        let vPad = (iconSize * 0.34).rounded()
+        let iconRadius = iconSize * 0.235
+        let dockRadius = min((iconSize + vPad * 2) * 0.5, iconRadius + vPad)
+
+        let iconRow = HStack(spacing: 0) {
+            dockAppIcon(SolariumAssetCache.dockPhone, size: iconSize, radius: iconRadius, fallbackSymbol: "phone.fill", fallbackBg: Color.green)
+            Spacer(minLength: 8)
+            dockAppIcon(SolariumAssetCache.dockSafari, size: iconSize, radius: iconRadius, fallbackSymbol: "safari.fill", fallbackBg: Color.blue)
+            Spacer(minLength: 8)
+            dockAppIcon(SolariumAssetCache.dockMessages, size: iconSize, radius: iconRadius, fallbackSymbol: "message.fill", fallbackBg: Color.green)
+            Spacer(minLength: 8)
+            dockAppIcon(SolariumAssetCache.dockMusic, size: iconSize, radius: iconRadius, fallbackSymbol: "music.note", fallbackBg: Color.white)
+        }
+        .padding(.horizontal, hPad)
+        .padding(.vertical, vPad)
+        .frame(width: dockW)
+
+        let dockShape = RoundedRectangle(cornerRadius: dockRadius, style: .continuous)
+        let shadowAlpha: Double = (shadowsOff || dockShadowOff) ? 0 : (isDark ? 0.30 : 0.22)
+        if useNativeDockGlass {
+            iconRow
+                .glassEffect(.clear, in: dockShape)
+                .shadow(color: .black.opacity(shadowAlpha), radius: 12, y: 6)
+        } else {
+            iconRow
+                .background {
+                    parametricSurface(isDock: true, cornerRadius: dockRadius, rimOpacity: dockRim)
+                }
+                .shadow(color: .black.opacity(shadowAlpha), radius: 12, y: 6)
+        }
+    }
+
+    private func dockAppIcon(_ image: UIImage?, size: CGFloat, radius: CGFloat, fallbackSymbol: String, fallbackBg: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    fallbackBg
+                    Image(systemName: fallbackSymbol)
+                        .font(.system(size: size * 0.44, weight: .semibold))
+                        .foregroundStyle(fallbackBg == Color.white ? Color.black : Color.white)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .contrast(flatIcons ? 0.90 : 1.0)
+        .saturation(flatIcons ? 0.88 : 1.0)
+        .overlay {
+            if !flatIcons {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.42), .white.opacity(0.06), .white.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.6
+                )
+            }
+        }
+        .shadow(color: .black.opacity(flatIcons ? 0 : (isDark ? 0.28 : 0.20)), radius: 5, y: 3)
+    }
+
+    @ViewBuilder
+    private func parametricSurface(isDock: Bool, cornerRadius: CGFloat, rimOpacity: Double) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if fallbackGray {
-            shape.fill(Color(uiColor: .systemGray).opacity(0.88))
+            shape.fill(Color(uiColor: .systemGray).opacity(isDark ? 0.86 : 0.72))
         } else if disabled || (isDock && dockGlassOff) {
             shape.fill(.ultraThinMaterial)
         } else {
             shape
-                .fill(.ultraThinMaterial.opacity(0.75))
+                .fill(.ultraThinMaterial.opacity(isDark ? 0.62 : 0.58))
                 .overlay(
                     shape.fill(
                         LinearGradient(
-                            colors: [.white.opacity(0.22), .white.opacity(0.04)],
+                            colors: isDark
+                                ? [.white.opacity(0.16), .white.opacity(0.03)]
+                                : [.white.opacity(0.24), .white.opacity(0.06)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -638,9 +749,9 @@ private struct SolariumLivePreviewCard: View {
                     shape.strokeBorder(
                         LinearGradient(
                             colors: [
-                                .white.opacity(rimOpacity * 1.4),
-                                .white.opacity(rimOpacity * 0.25),
-                                .white.opacity(rimOpacity * 0.9)
+                                .white.opacity(min(1.0, rimOpacity * 1.50)),
+                                .white.opacity(rimOpacity * 0.24),
+                                .white.opacity(min(1.0, rimOpacity * 1.05))
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -733,6 +844,7 @@ struct SolariumLabView: View {
                 shadowsOff: toggles["SBExcludeAllClearGlassShadows"] == true,
                 dockShadowOff: toggles["SBExcludeDockShadow"] == true,
                 flatIcons: toggles["SBUseFlatIconsEverywhere"] == true,
+                customOptical: customSpecular || customBorder || customWidth,
                 rimAlpha: customSpecular ? specularOpacity : 0.38,
                 borderLineWidth: customWidth ? borderWidth : 1.25
             )

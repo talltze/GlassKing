@@ -142,7 +142,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "tiktok", kind: .tiktok, category: .media, title: "TikTok", editionBadge: "国际版",
+            id: "tiktok", kind: .tiktok, category: .media, title: "TikTok（国际版）", editionBadge: nil,
             subtitle: "美/欧区适用 · 支持防还原保护",
             tag: "让短视频底栏轻盈悬浮",
             detail: "针对 TikTok 国际版（com.zhiliaoapp.musically）的 TTKTabBarLiquidGlassConfig：在同一 SQLite 事务内同步 groupData、persistDataKey 与 settings 三条记录及辅助 chunk/__metadata，支持 bplist 与 ttzip(Zstd) 双封装、零登记索引兼容，以及独立的防还原 SQLite 触发器保护开关。",
@@ -165,7 +165,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "tiktokAme", kind: .tiktok, category: .media, title: "TikTok", editionBadge: "亚太版",
+            id: "tiktokAme", kind: .tiktok, category: .media, title: "TikTok（亚太版）", editionBadge: nil,
             subtitle: "日/韩/东南亚/台区 · 支持防还原",
             tag: "亚太区短视频底栏同样通透",
             detail: "针对 TikTok 亚太版（com.ss.iphone.ugc.Ame）独立适配：同一 SQLite 事务同步 UnifyStorage.sqlite 三条记录与辅助缓存，自动兼容防还原触发器（彻底修复 changes=0 报错），并支持独立开关防还原保护。与国际版完全隔离，互不串备份。",
@@ -188,7 +188,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "x", kind: .x, category: .community, title: "X", editionBadge: "7项灰度",
+            id: "x", kind: .x, category: .community, title: "X", editionBadge: nil,
             subtitle: "多账号切换 · 7 项灰度自由组合",
             tag: "让时间线与快捷操作通透悬浮",
             detail: "移植 GlassAssistant 2.1.0 完整 X 引擎：支持识别本机所有已登录 X 账号，写入全部 7 项液态玻璃布尔灰度（主开关、快捷发帖、帖子缩放、滚动覆盖、Jetfuel 与官方高光入口）及校验串，并同步当前账号的官方高光开关入口（默认关闭高光，可在 X 外观设置中自由开关）。",
@@ -211,7 +211,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "xhs", kind: .xhs, category: .community, title: "小红书", editionBadge: "双模式",
+            id: "xhs", kind: .xhs, category: .community, title: "小红书", editionBadge: nil,
             subtitle: "直板优化 / 全局 · iOS 27.1+",
             tag: "让发现页多一份清透",
             detail: "同步改写 representation JSON 与 MMKV v3，写入玻璃开关与折叠判定数组 ios_device_foldable_arr。提供「直板优化版（保留直板笔记/搜索/视频布局）」与「全局版」双模式，写入后不锁文件避免 MMKV 异常；仅支持 iOS 27.1+，建议开启前开启飞行模式断网操作。",
@@ -255,7 +255,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "instagram", kind: .instagram, category: .social, title: "Instagram", editionBadge: "多账号",
+            id: "instagram", kind: .instagram, category: .social, title: "Instagram", editionBadge: nil,
             subtitle: "按账号开启 · 原生 / 自制双样式",
             tag: "为每个账号定制玻璃悬浮底栏",
             detail: "自动定位 group.com.burbn.instagram 共享容器与账号目录，仅合并 mc_overrides.json 中组 98398:ig_ios_igds_lucent_m1 参数 1（tab_bar_style）：2 = 系统原生液态玻璃（推荐），1 = Instagram 自制样式，0 = 关闭。",
@@ -319,7 +319,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "bili", kind: .bili, category: .media, title: "哔哩哔哩", editionBadge: "国内版",
+            id: "bili", kind: .bili, category: .media, title: "哔哩哔哩", editionBadge: nil,
             subtitle: "开启自适应液态玻璃底栏",
             tag: "让追番与逛首页底栏更通透",
             detail: "改写 Library/Preferences/dd_core_data.plist 中的 dd.adaptive_layout.enabled 并写入 adaptive_layout.ios_models 兼容项，写入前校验结构，失败自动回滚。与国际版完全独立。",
@@ -340,7 +340,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "biliIntl", kind: .bili, category: .media, title: "bilibili", editionBadge: "国际版",
+            id: "biliIntl", kind: .bili, category: .media, title: "bilibili（国际版）", editionBadge: nil,
             subtitle: "海外版适配 · 自适应玻璃底栏",
             tag: "海外版底栏同样清透优雅",
             detail: "独立适配 bilibili 国际版（com.bilibili.inter），改写 dd_core_data.plist 的自适应布局开关与机型兼容数组，与国内版互不影响。",
@@ -361,7 +361,7 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "youtube", kind: .youtube, category: .media, title: "YouTube", editionBadge: "播放器",
+            id: "youtube", kind: .youtube, category: .media, title: "YouTube", editionBadge: nil,
             subtitle: "开启播放器与控制栏液态玻璃",
             tag: "让播放器控制栏与迷你栏通透折射",
             detail: "解析 Library/Application Support/com.youtube.AppScoped.BlobStore/[coldConfigGroup]data 的 NSKeyedArchiver 与 ColdConfig Protobuf，仅精准替换实验标志 0x2ba0165（enableLiquidGlassEffect=true）与 0x2ba0166（liquidGlassEffectStyle=2 clear），不破坏其他配置也不锁定文件。",

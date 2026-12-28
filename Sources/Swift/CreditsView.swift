@@ -119,7 +119,10 @@ struct CreditsView: View {
     ]
 
     var body: some View {
-        List {
+        ZStack {
+            GKAuroraCanvas()
+
+            List {
             Section {
                 ForEach(items) { item in
                     DisclosureGroup {
@@ -173,7 +176,9 @@ struct CreditsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        }
         .navigationTitle("开源致谢")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

@@ -211,16 +211,52 @@ enum DiagnosticsCenter {
 }
 
 struct ExportLogRow: View {
+    var styledCardRow: Bool = false
     @EnvironmentObject private var state: AppState
     @State private var exporting = false
     @State private var shareItem: ShareItem?
     @State private var exportError: String?
 
     var body: some View {
-        Button {
-            exportLogs()
-        } label: {
-            Label(exporting ? "正在生成诊断报告…" : "导出诊断错误报告", systemImage: "square.and.arrow.up")
+        Group {
+            if styledCardRow {
+                Button {
+                    GKHaptic.light()
+                    exportLogs()
+                } label: {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(LinearGradient(colors: [.orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 28, height: 28)
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        Text(exporting ? "正在生成诊断报告…" : "导出诊断错误报告")
+                            .font(.body)
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        if exporting {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .padding(.horizontal, 15)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Button {
+                    exportLogs()
+                } label: {
+                    Label(exporting ? "正在生成诊断报告…" : "导出诊断错误报告", systemImage: "square.and.arrow.up")
+                }
+            }
         }
         .disabled(exporting)
         .sheet(item: $shareItem) { item in

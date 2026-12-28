@@ -28,7 +28,10 @@ struct FAQView: View {
     ]
 
     var body: some View {
-        List {
+        ZStack {
+            GKAuroraCanvas()
+
+            List {
             Section {
                 if checks.isEmpty {
                     HStack(spacing: 10) {
@@ -83,7 +86,9 @@ struct FAQView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        }
         .navigationTitle("常见问题与自查")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

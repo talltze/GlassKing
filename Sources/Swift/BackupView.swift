@@ -18,7 +18,10 @@ struct BackupView: View {
     @State private var probed = false
 
     var body: some View {
-        List {
+        ZStack {
+            GKAuroraCanvas()
+
+            List {
             Section("本机备份") {
                 LabeledContent("备份文件", value: "\(status.localFiles) 个")
                 Text("Documents/Backups")
@@ -92,7 +95,9 @@ struct BackupView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
+        }
         .navigationTitle("备份与恢复")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
