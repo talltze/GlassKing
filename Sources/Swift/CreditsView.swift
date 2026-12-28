@@ -110,6 +110,13 @@ struct CreditsView: View {
             url: "https://github.com/cobradagoat/plug"
         ),
         CreditItem(
+            icon: "arrow.triangle.2.circlepath",
+            title: "NeoSpring",
+            authorAndLicense: "rooootdev · neonmodder123 · skadz108 · GPL-3.0",
+            contribution: "提供免越狱环境下的 WebKit 软注销（刷新 SpringBoard）机制，配合超时保护与安全取消逻辑。",
+            url: "https://github.com/rooootdev/neospring"
+        ),
+        CreditItem(
             icon: "archivebox.fill",
             title: "Zstandard 1.5.7",
             authorAndLicense: "Meta (facebook/zstd) · BSD-3-Clause",

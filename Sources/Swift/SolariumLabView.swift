@@ -8,6 +8,7 @@
 
 import SwiftUI
 import UIKit
+import CoreFoundation
 import Darwin
 
 struct SolariumSwitchSpec: Identifiable {
@@ -153,7 +154,7 @@ enum SolariumCatalog {
             title: "全局关闭 SwiftUI 液态玻璃",
             detail: "尝试让系统 SwiftUI 控件回退到旧版非玻璃外观。",
             isSpringBoard: false,
-            warning: "在 iOS 27+ 上全局关闭 Solarium 可能导致控制中心出现少量排版异常，如遇异常点击「恢复默认」即可。"
+            warning: "仅 iOS 26 有效；iOS 27 系统镜像已移除该键，如需对比效果请使用上方「替换为雾面灰降级材质」。"
         )
     ]
 
@@ -170,6 +171,8 @@ enum SolariumCatalog {
 enum SolariumStoreEngine {
     static let globalPlistPath = "/private/var/mobile/Library/Preferences/.GlobalPreferences.plist"
     static let springBoardPlistPath = "/private/var/mobile/Library/Preferences/com.apple.springboard.plist"
+    static let managedGlobalPlistPath = "/private/var/Managed Preferences/mobile/.GlobalPreferences.plist"
+    static let managedSpringBoardPlistPath = "/private/var/Managed Preferences/mobile/com.apple.springboard.plist"
 
     private typealias CFPrefsFlushFn = @convention(c) (CFString, CFString) -> Void
 
@@ -189,12 +192,33 @@ enum SolariumStoreEngine {
         FileManager.default.fileExists(atPath: backupURL.path)
     }
 
-    static func flushCFPrefs(domain: String?) {
+    static func flushCFPrefs(isGlobal: Bool) {
         guard let flush = cfPrefsFlush else { return }
-        if let domain {
-            flush(domain as CFString, kCFPreferencesCurrentUser)
-        } else {
+        if isGlobal {
             flush(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser)
+            // 部分 iOS 27 构建按字面域名索引全局偏好缓存
+            flush(".GlobalPreferences" as CFString, kCFPreferencesCurrentUser)
+        } else {
+            flush("com.apple.springboard" as CFString, kCFPreferencesCurrentUser)
+        }
+    }
+
+    static func probeCFPrefs(isGlobal: Bool, key: String?) {
+        guard let key, !key.isEmpty else { return }
+        if isGlobal {
+            _ = CFPreferencesCopyValue(
+                key as CFString,
+                kCFPreferencesAnyApplication,
+                kCFPreferencesCurrentUser,
+                kCFPreferencesAnyHost
+            )
+        } else {
+            _ = CFPreferencesCopyValue(
+                key as CFString,
+                "com.apple.springboard" as CFString,
+                kCFPreferencesCurrentUser,
+                kCFPreferencesAnyHost
+            )
         }
     }
 
@@ -216,6 +240,29 @@ enum SolariumStoreEngine {
         return false
     }
 
+    private static func grantManagedAccessIfPossible() -> Bool {
+        let backend = ZBBackend.shared()
+        if backend.grantAccess("/private/var/Managed Preferences/mobile") >= 0 {
+            return true
+        }
+        return FileManager.default.isReadableFile(atPath: managedGlobalPlistPath)
+    }
+
+    /// 实测探测 com.apple.springboard.plist 真实写权限（仅 open(O_WRONLY) 并立即 close，不修改任何字节）
+    private static func probeSpringBoardWritability() -> (writable: Bool, detail: String) {
+        let fd = Darwin.open(springBoardPlistPath, O_WRONLY | O_CLOEXEC)
+        if fd >= 0 {
+            Darwin.close(fd)
+            return (true, "可写")
+        }
+        let code = errno
+        let desc = String(cString: strerror(code))
+        if code == EPERM || code == EACCES {
+            return (false, "EPERM: \(desc)")
+        }
+        return (false, "errno \(code): \(desc)")
+    }
+
     private static func readPlist(at path: String) -> [String: Any]? {
         guard let data = FileManager.default.contents(atPath: path),
               let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
@@ -223,16 +270,99 @@ enum SolariumStoreEngine {
         return dict
     }
 
-    private static func writeVerifiedPlist(_ dict: [String: Any], to path: String) throws {
-        let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
-        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-        guard let verify = FileManager.default.contents(atPath: path), verify == data else {
-            throw NSError(domain: "SolariumLab", code: 2, userInfo: [NSLocalizedDescriptionKey: "写入后回读校验不一致"])
+    /// POSIX 原地写入：不建临时文件、不更换 inode/vnode，保持 cfprefsd 监听有效并绕开受限目录 rename 权限问题。
+    private static func writeDirectPOSIX(_ data: Data, to path: String) throws {
+        var fd: Int32 = -1
+        repeat { fd = Darwin.open(path, O_WRONLY | O_CLOEXEC) } while fd < 0 && errno == EINTR
+        if fd < 0 && errno == ENOENT {
+            repeat { fd = Darwin.open(path, O_CREAT | O_WRONLY | O_CLOEXEC, 0o644) } while fd < 0 && errno == EINTR
         }
+        guard fd >= 0 else {
+            let e = errno
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(e), userInfo: [
+                NSLocalizedDescriptionKey: "open 失败 (errno \(e): \(String(cString: strerror(e))))"
+            ])
+        }
+        defer { Darwin.close(fd) }
+
+        var ok = true
+        var writeErr: Int32 = 0
+        data.withUnsafeBytes { raw in
+            var remaining = raw.count
+            var ptr = raw.baseAddress
+            while remaining > 0 {
+                guard let base = ptr else { break }
+                let n = Darwin.write(fd, base, remaining)
+                if n < 0 && errno == EINTR { continue }
+                if n <= 0 {
+                    writeErr = n < 0 ? errno : EIO
+                    ok = false
+                    break
+                }
+                remaining -= n
+                ptr = base.advanced(by: n)
+            }
+        }
+        guard ok else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(writeErr), userInfo: [
+                NSLocalizedDescriptionKey: "write 失败 (errno \(writeErr): \(String(cString: strerror(writeErr))))"
+            ])
+        }
+        var tr: Int32 = 0
+        repeat { tr = Darwin.ftruncate(fd, off_t(data.count)) } while tr < 0 && errno == EINTR
+        guard tr == 0 else {
+            let e = errno
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(e), userInfo: [
+                NSLocalizedDescriptionKey: "ftruncate 失败 (errno \(e): \(String(cString: strerror(e))))"
+            ])
+        }
+        var sr: Int32 = 0
+        repeat { sr = Darwin.fsync(fd) } while sr < 0 && errno == EINTR
+        guard sr == 0 else {
+            let e = errno
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(e), userInfo: [
+                NSLocalizedDescriptionKey: "fsync 失败 (errno \(e): \(String(cString: strerror(e))))"
+            ])
+        }
+    }
+
+    /// 写入 + 双域名 cfprefsd 刷新 + CFPreferencesCopyValue 探针 + 多轮延迟防回写复检。
+    @discardableResult
+    private static func writeStablePlist(_ dict: [String: Any],
+                                         to path: String,
+                                         isGlobal: Bool,
+                                         probeKey: String?,
+                                         verify: ([String: Any]) -> Bool) throws -> Int {
+        let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+        var stableRounds = 0
+        for round in 1...4 {
+            flushCFPrefs(isGlobal: isGlobal)
+            try writeDirectPOSIX(data, to: path)
+            flushCFPrefs(isGlobal: isGlobal)
+            probeCFPrefs(isGlobal: isGlobal, key: probeKey)
+            Thread.sleep(forTimeInterval: 0.25)
+
+            if let readBack = readPlist(at: path), verify(readBack) {
+                stableRounds += 1
+                if stableRounds >= 2 {
+                    return round
+                }
+            } else {
+                stableRounds = 0
+            }
+        }
+        if let finalDict = readPlist(at: path), verify(finalDict) {
+            return 4
+        }
+        throw NSError(domain: "SolariumLab", code: 2, userInfo: [
+            NSLocalizedDescriptionKey: "写入后延迟复检未保持（可能被 cfprefsd 内存缓存回写覆盖）"
+        ])
     }
 
     struct Snapshot {
         let accessible: Bool
+        let springBoardWritable: Bool
+        let springBoardNote: String
         let toggles: [String: Bool]
         let customSpecularOpacity: Bool
         let specularOpacity: Double
@@ -249,6 +379,8 @@ enum SolariumStoreEngine {
         guard grantLibraryAccess() else {
             return Snapshot(
                 accessible: false,
+                springBoardWritable: false,
+                springBoardNote: "未连接",
                 toggles: [:],
                 customSpecularOpacity: false,
                 specularOpacity: 0.10,
@@ -261,31 +393,37 @@ enum SolariumStoreEngine {
                 note: "无法获取 /var/mobile/Library/Preferences 访问权限。系统级全局开关需要 hotd0g 通道支持（worse_query 不覆盖系统偏好目录）。"
             )
         }
-        flushCFPrefs(domain: nil)
-        let dict = readPlist(at: globalPlistPath) ?? [:]
+        flushCFPrefs(isGlobal: true)
+        flushCFPrefs(isGlobal: false)
+        let sbProbe = probeSpringBoardWritability()
+        let globalDict = readPlist(at: globalPlistPath) ?? [:]
+        let sbDict = readPlist(at: springBoardPlistPath) ?? [:]
+
         var map: [String: Bool] = [:]
         var active = 0
         for item in SolariumCatalog.allSwitches {
+            // 当 com.apple.springboard.plist 可写时，以 SpringBoard 域优先（兼查全局域）；只读时以全局域为准。
+            let sourceDict = (item.isSpringBoard && sbProbe.writable && sbDict[item.key] != nil) ? sbDict : globalDict
             let mainMatch: Bool
-            if let num = dict[item.key] as? NSNumber {
+            if let num = sourceDict[item.key] as? NSNumber {
                 mainMatch = (num.boolValue == item.onBoolValue)
             } else {
                 mainMatch = false
             }
             var on = mainMatch
             for c in item.companionKeys {
-                if let cn = dict[c] as? NSNumber {
+                if let cn = sourceDict[c] as? NSNumber {
                     on = on && (cn.boolValue == item.onBoolValue)
                 } else {
                     on = false
                 }
             }
             map[item.key] = on
-            if on { active += 1 }
+            if on && (!item.isSpringBoard || sbProbe.writable) { active += 1 }
         }
-        let specNum = dict[SolariumCatalog.specularOpacityKey] as? NSNumber
-        let borderNum = dict[SolariumCatalog.borderOpacityKey] as? NSNumber
-        let widthNum = dict[SolariumCatalog.borderWidthKey] as? NSNumber
+        let specNum = globalDict[SolariumCatalog.specularOpacityKey] as? NSNumber
+        let borderNum = globalDict[SolariumCatalog.borderOpacityKey] as? NSNumber
+        let widthNum = globalDict[SolariumCatalog.borderWidthKey] as? NSNumber
         if specNum != nil { active += 1 }
         if borderNum != nil { active += 1 }
         if widthNum != nil { active += 1 }
@@ -293,6 +431,8 @@ enum SolariumStoreEngine {
 
         return Snapshot(
             accessible: true,
+            springBoardWritable: sbProbe.writable,
+            springBoardNote: sbProbe.detail,
             toggles: map,
             customSpecularOpacity: specNum != nil,
             specularOpacity: specNum?.doubleValue ?? 0.10,
@@ -302,7 +442,9 @@ enum SolariumStoreEngine {
             borderWidth: widthNum?.doubleValue ?? 0.0,
             hasBackup: hasBackup,
             activeCount: active,
-            note: "已读取全局偏好（.GlobalPreferences.plist）"
+            note: sbProbe.writable
+                ? "已读取全局偏好与 SpringBoard 偏好（均可写）"
+                : "已读取全局偏好（com.apple.springboard.plist 只读：\(sbProbe.detail)）"
         )
     }
 
@@ -336,7 +478,12 @@ enum SolariumStoreEngine {
         guard grantLibraryAccess() else {
             return (false, "无法访问系统全局偏好目录，请确认当前使用 hotd0g 通道且沙盒状态已连接。", lines.joined(separator: "\n"))
         }
-        flushCFPrefs(domain: nil)
+        flushCFPrefs(isGlobal: true)
+        flushCFPrefs(isGlobal: false)
+
+        let sbProbe = probeSpringBoardWritability()
+        lines.append("SpringBoard 域权限探测：\(sbProbe.writable ? "可写" : "只读（\(sbProbe.detail)）")")
+
         guard var global = readPlist(at: globalPlistPath) else {
             return (false, "无法解析 .GlobalPreferences.plist，已停止写入。", lines.joined(separator: "\n"))
         }
@@ -357,10 +504,16 @@ enum SolariumStoreEngine {
         }
 
         var sbChanges: [String: Bool?] = [:]
+        var changedGlobalKeys: [String] = []
+        var expectedGlobalBools: [String: Bool?] = [:]
         var changedCount = 0
 
         for item in SolariumCatalog.allSwitches {
             let want = toggles[item.key] == true
+            // 在 SpringBoard 不可写环境下，跳过新开启的 SB* 键（若用户关闭或清空旧残留，仍允许从全局域清理）
+            if item.isSpringBoard && !sbProbe.writable && want {
+                continue
+            }
             let allKeys = [item.key] + item.companionKeys
             for k in allKeys {
                 let curMatch: Bool
@@ -372,11 +525,14 @@ enum SolariumStoreEngine {
                 if want != curMatch || (!want && global[k] != nil) {
                     if want {
                         global[k] = item.onBoolValue
-                        lines.append("  \(k) = \(item.onBoolValue ? "true" : "false")")
+                        expectedGlobalBools[k] = item.onBoolValue
+                        lines.append("  [.Global] \(k) = \(item.onBoolValue ? "true" : "false")")
                     } else {
                         global.removeValue(forKey: k)
-                        lines.append("  \(k) = <移除>")
+                        expectedGlobalBools[k] = nil
+                        lines.append("  [.Global] \(k) = <移除>")
                     }
+                    changedGlobalKeys.append(k)
                     changedCount += 1
                 }
                 if item.isSpringBoard {
@@ -388,58 +544,157 @@ enum SolariumStoreEngine {
         let specRounded = (specularOpacity * 100).rounded() / 100
         if customSpecular {
             global[SolariumCatalog.specularOpacityKey] = specRounded
-            lines.append("  \(SolariumCatalog.specularOpacityKey) = \(specRounded)")
+            lines.append("  [.Global] \(SolariumCatalog.specularOpacityKey) = \(specRounded)")
+            changedGlobalKeys.append(SolariumCatalog.specularOpacityKey)
             changedCount += 1
         } else if global[SolariumCatalog.specularOpacityKey] != nil {
             global.removeValue(forKey: SolariumCatalog.specularOpacityKey)
-            lines.append("  \(SolariumCatalog.specularOpacityKey) = <移除>")
+            lines.append("  [.Global] \(SolariumCatalog.specularOpacityKey) = <移除>")
+            changedGlobalKeys.append(SolariumCatalog.specularOpacityKey)
             changedCount += 1
         }
 
         let borderRounded = (borderOpacity * 100).rounded() / 100
         if customBorder {
             global[SolariumCatalog.borderOpacityKey] = borderRounded
-            lines.append("  \(SolariumCatalog.borderOpacityKey) = \(borderRounded)")
+            lines.append("  [.Global] \(SolariumCatalog.borderOpacityKey) = \(borderRounded)")
+            changedGlobalKeys.append(SolariumCatalog.borderOpacityKey)
             changedCount += 1
         } else if global[SolariumCatalog.borderOpacityKey] != nil {
             global.removeValue(forKey: SolariumCatalog.borderOpacityKey)
-            lines.append("  \(SolariumCatalog.borderOpacityKey) = <移除>")
+            lines.append("  [.Global] \(SolariumCatalog.borderOpacityKey) = <移除>")
+            changedGlobalKeys.append(SolariumCatalog.borderOpacityKey)
             changedCount += 1
         }
 
         let widthRounded = (borderWidth * 100).rounded() / 100
         if customWidth {
             global[SolariumCatalog.borderWidthKey] = widthRounded
-            lines.append("  \(SolariumCatalog.borderWidthKey) = \(widthRounded)")
+            lines.append("  [.Global] \(SolariumCatalog.borderWidthKey) = \(widthRounded)")
+            changedGlobalKeys.append(SolariumCatalog.borderWidthKey)
             changedCount += 1
         } else if global[SolariumCatalog.borderWidthKey] != nil {
             global.removeValue(forKey: SolariumCatalog.borderWidthKey)
-            lines.append("  \(SolariumCatalog.borderWidthKey) = <移除>")
+            lines.append("  [.Global] \(SolariumCatalog.borderWidthKey) = <移除>")
+            changedGlobalKeys.append(SolariumCatalog.borderWidthKey)
             changedCount += 1
         }
 
+        let verifyGlobal: ([String: Any]) -> Bool = { d in
+            for (k, exp) in expectedGlobalBools {
+                if let exp {
+                    guard (d[k] as? NSNumber)?.boolValue == exp else { return false }
+                } else {
+                    guard d[k] == nil else { return false }
+                }
+            }
+            if customSpecular {
+                guard let n = d[SolariumCatalog.specularOpacityKey] as? NSNumber,
+                      abs(n.doubleValue - specRounded) < 0.005 else { return false }
+            } else if d[SolariumCatalog.specularOpacityKey] != nil { return false }
+            if customBorder {
+                guard let n = d[SolariumCatalog.borderOpacityKey] as? NSNumber,
+                      abs(n.doubleValue - borderRounded) < 0.005 else { return false }
+            } else if d[SolariumCatalog.borderOpacityKey] != nil { return false }
+            if customWidth {
+                guard let n = d[SolariumCatalog.borderWidthKey] as? NSNumber,
+                      abs(n.doubleValue - widthRounded) < 0.005 else { return false }
+            } else if d[SolariumCatalog.borderWidthKey] != nil { return false }
+            return true
+        }
+
         do {
-            try writeVerifiedPlist(global, to: globalPlistPath)
-            flushCFPrefs(domain: nil)
-            flushCFPrefs(domain: "com.apple.springboard")
-            lines.append("已写入并回读校验 .GlobalPreferences.plist，已刷新 cfprefsd 缓存。")
+            let rounds = try writeStablePlist(
+                global,
+                to: globalPlistPath,
+                isGlobal: true,
+                probeKey: changedGlobalKeys.first ?? SolariumCatalog.forceAppSwitches.first?.key,
+                verify: verifyGlobal
+            )
+            lines.append("[OK] mobile .GlobalPreferences.plist 原地写入 + 延迟复检稳定（第 \(rounds) 轮，已同步 cfprefsd）")
         } catch {
             return (false, "写入全局偏好失败：\(error.localizedDescription)", lines.joined(separator: "\n"))
         }
 
-        // 尽力同步写入 com.apple.springboard.plist（沙盒不可写时静默跳过，不影响全局生效）。
-        if !sbChanges.isEmpty, var sb = readPlist(at: springBoardPlistPath) {
-            for (k, v) in sbChanges {
-                if let b = v { sb[k] = b } else { sb.removeValue(forKey: k) }
+        // 同步 Managed Preferences 副本（仅当目录可访问且原文件存在时同步）
+        if grantManagedAccessIfPossible(), var mGlobal = readPlist(at: managedGlobalPlistPath) {
+            for (k, exp) in expectedGlobalBools {
+                if let exp { mGlobal[k] = exp } else { mGlobal.removeValue(forKey: k) }
             }
-            if (try? writeVerifiedPlist(sb, to: springBoardPlistPath)) != nil {
-                flushCFPrefs(domain: "com.apple.springboard")
-                lines.append("已同步写入 com.apple.springboard.plist。")
+            if customSpecular { mGlobal[SolariumCatalog.specularOpacityKey] = specRounded }
+            else { mGlobal.removeValue(forKey: SolariumCatalog.specularOpacityKey) }
+            if customBorder { mGlobal[SolariumCatalog.borderOpacityKey] = borderRounded }
+            else { mGlobal.removeValue(forKey: SolariumCatalog.borderOpacityKey) }
+            if customWidth { mGlobal[SolariumCatalog.borderWidthKey] = widthRounded }
+            else { mGlobal.removeValue(forKey: SolariumCatalog.borderWidthKey) }
+
+            do {
+                _ = try writeStablePlist(mGlobal, to: managedGlobalPlistPath, isGlobal: true, probeKey: changedGlobalKeys.first, verify: verifyGlobal)
+                lines.append("[OK] Managed .GlobalPreferences.plist 已同步校验")
+            } catch {
+                lines.append("[Skip] Managed .GlobalPreferences.plist 不可写：\(error.localizedDescription)")
             }
         }
 
+        // 真实写入 com.apple.springboard.plist（绝不静默吞错）
+        var sbWroteOK = false
+        if !sbChanges.isEmpty {
+            if sbProbe.writable, var sb = readPlist(at: springBoardPlistPath) {
+                for (k, v) in sbChanges {
+                    if let b = v { sb[k] = b } else { sb.removeValue(forKey: k) }
+                }
+                let verifySB: ([String: Any]) -> Bool = { d in
+                    for (k, exp) in sbChanges {
+                        if let exp {
+                            guard (d[k] as? NSNumber)?.boolValue == exp else { return false }
+                        } else {
+                            guard d[k] == nil else { return false }
+                        }
+                    }
+                    return true
+                }
+                do {
+                    let rounds = try writeStablePlist(
+                        sb,
+                        to: springBoardPlistPath,
+                        isGlobal: false,
+                        probeKey: sbChanges.keys.first,
+                        verify: verifySB
+                    )
+                    sbWroteOK = true
+                    lines.append("[OK] com.apple.springboard.plist 原地写入 + 延迟复检稳定（第 \(rounds) 轮）")
+                } catch {
+                    lines.append("[Err] com.apple.springboard.plist 写入失败：\(error.localizedDescription)")
+                }
+
+                // 若 Managed SpringBoard 文件已存在且可写，一并同步（绝不凭空新建）
+                if grantManagedAccessIfPossible(), var mSB = readPlist(at: managedSpringBoardPlistPath) {
+                    for (k, v) in sbChanges {
+                        if let b = v { mSB[k] = b } else { mSB.removeValue(forKey: k) }
+                    }
+                    do {
+                        _ = try writeStablePlist(mSB, to: managedSpringBoardPlistPath, isGlobal: false, probeKey: sbChanges.keys.first, verify: verifySB)
+                        lines.append("[OK] Managed com.apple.springboard.plist 已同步")
+                    } catch {
+                        lines.append("[Skip] Managed com.apple.springboard.plist 不可写：\(error.localizedDescription)")
+                    }
+                }
+            } else {
+                lines.append("[Info] 跳过 com.apple.springboard.plist（沙盒只读：\(sbProbe.detail)）")
+            }
+        }
+
+        flushCFPrefs(isGlobal: true)
+        flushCFPrefs(isGlobal: false)
         BackupStore.syncAfterOperation()
-        return (true, "已应用系统液态玻璃配置（变更 \(changedCount) 项）。重启目标 App 生效，桌面/亮边调整需重启设备后生效。", lines.joined(separator: "\n"))
+
+        let msg: String
+        if sbWroteOK {
+            msg = "已写入全局偏好与 SpringBoard 配置（变更 \(changedCount) 项）并完成防回写校验。点击「注销桌面」即可刷新桌面与亮边，第三方 App 需划掉重开。"
+        } else {
+            msg = "已写入全局偏好（变更 \(changedCount) 项）并完成 cfprefsd 防回写校验。请划掉并重开目标 App，或点击「注销桌面」刷新系统界面。"
+        }
+        return (true, msg, lines.joined(separator: "\n"))
     }
 
     static func restoreDefaults() -> (ok: Bool, message: String, log: String) {
@@ -447,7 +702,10 @@ enum SolariumStoreEngine {
         guard grantLibraryAccess() else {
             return (false, "无法访问系统全局偏好目录，请确认 hotd0g 通道已连接。", lines.joined(separator: "\n"))
         }
-        flushCFPrefs(domain: nil)
+        flushCFPrefs(isGlobal: true)
+        flushCFPrefs(isGlobal: false)
+        let sbProbe = probeSpringBoardWritability()
+
         guard var global = readPlist(at: globalPlistPath) else {
             return (false, "无法读取 .GlobalPreferences.plist。", lines.joined(separator: "\n"))
         }
@@ -473,32 +731,67 @@ enum SolariumStoreEngine {
         for k in allKeys {
             if let arr = saved[k], let orig = arr.first {
                 global[k] = orig
-                lines.append("  还原 \(k) = 原始值")
-            } else {
+                lines.append("  [.Global] 还原 \(k) = 原始值")
+            } else if global[k] != nil {
                 global.removeValue(forKey: k)
-                lines.append("  移除 \(k)")
+                lines.append("  [.Global] 移除 \(k)")
             }
         }
 
         do {
-            try writeVerifiedPlist(global, to: globalPlistPath)
-            flushCFPrefs(domain: nil)
-            flushCFPrefs(domain: "com.apple.springboard")
-            lines.append("已恢复并回读校验 .GlobalPreferences.plist。")
+            let rounds = try writeStablePlist(
+                global,
+                to: globalPlistPath,
+                isGlobal: true,
+                probeKey: SolariumCatalog.forceAppSwitches.first?.key,
+                verify: { d in
+                    for k in allKeys where saved[k]?.first == nil {
+                        if d[k] != nil { return false }
+                    }
+                    return true
+                }
+            )
+            lines.append("[OK] .GlobalPreferences.plist 已恢复并稳定复检（第 \(rounds) 轮）")
         } catch {
             return (false, "恢复失败：\(error.localizedDescription)", lines.joined(separator: "\n"))
         }
 
-        if var sb = readPlist(at: springBoardPlistPath) {
+        if grantManagedAccessIfPossible(), var mGlobal = readPlist(at: managedGlobalPlistPath) {
+            for k in allKeys { mGlobal.removeValue(forKey: k) }
+            if (try? writeStablePlist(mGlobal, to: managedGlobalPlistPath, isGlobal: true, probeKey: allKeys.first, verify: { _ in true })) != nil {
+                lines.append("[OK] Managed .GlobalPreferences.plist 已清理")
+            }
+        }
+
+        if sbProbe.writable, var sb = readPlist(at: springBoardPlistPath) {
             for k in allKeys where k.hasPrefix("SB") {
                 sb.removeValue(forKey: k)
             }
-            _ = try? writeVerifiedPlist(sb, to: springBoardPlistPath)
-            flushCFPrefs(domain: "com.apple.springboard")
+            do {
+                let rounds = try writeStablePlist(
+                    sb,
+                    to: springBoardPlistPath,
+                    isGlobal: false,
+                    probeKey: "SBDisableGlassDock",
+                    verify: { d in
+                        for k in allKeys where k.hasPrefix("SB") {
+                            if d[k] != nil { return false }
+                        }
+                        return true
+                    }
+                )
+                lines.append("[OK] com.apple.springboard.plist 已清理并稳定复检（第 \(rounds) 轮）")
+            } catch {
+                lines.append("[Err] com.apple.springboard.plist 恢复失败：\(error.localizedDescription)")
+            }
+        } else {
+            lines.append("[Info] 跳过 com.apple.springboard.plist（沙盒只读：\(sbProbe.detail)）")
         }
 
+        flushCFPrefs(isGlobal: true)
+        flushCFPrefs(isGlobal: false)
         UserDefaults.standard.set(0, forKey: SolariumCatalog.cachedActiveCountKey)
-        return (true, "已恢复系统液态玻璃默认配置，重启目标 App 或重启设备后生效。", lines.joined(separator: "\n"))
+        return (true, "已恢复系统液态玻璃默认配置，请划掉重开目标 App 或点击「注销桌面」刷新。", lines.joined(separator: "\n"))
     }
 }
 
@@ -766,6 +1059,8 @@ private struct SolariumLivePreviewCard: View {
 struct SolariumLabView: View {
     @EnvironmentObject private var state: AppState
     @State private var accessible = true
+    @State private var springBoardWritable = true
+    @State private var springBoardNote = ""
     @State private var toggles: [String: Bool] = [:]
     @State private var customSpecular = false
     @State private var specularOpacity: Double = 0.10
@@ -780,6 +1075,8 @@ struct SolariumLabView: View {
     @State private var logText = ""
     @State private var showFallback = false
     @State private var showLog = false
+    @State private var showRespringConfirm = false
+    @State private var showRespring = false
 
     private var allForceAppsOn: Bool {
         SolariumCatalog.forceAppSwitches.allSatisfy { toggles[$0.key] == true }
@@ -829,6 +1126,18 @@ struct SolariumLabView: View {
         .onChange(of: state.sandboxRoute) { _, _ in
             reload()
         }
+        .alert("注销刷新桌面？", isPresented: $showRespringConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("立即注销") {
+                GKHaptic.soft()
+                showRespring = true
+            }
+        } message: {
+            Text("将通过软注销（NeoSpring）刷新 SpringBoard，屏幕会短暂黑屏并返回锁屏界面，不会影响任何个人数据。\n\n若当前系统构建不支持软注销，可随时取消并改用强制重启（依次按音量+、音量-，再长按电源键）。")
+        }
+        .fullScreenCover(isPresented: $showRespring) {
+            NeoSpringView()
+        }
     }
 
     private var livePreviewSection: some View {
@@ -865,10 +1174,12 @@ struct SolariumLabView: View {
                     toggles["UISolariumForceFallback"] = false
                 }
                 presetButton("极简去亮边", icon: "sparkles", tint: .cyan) {
-                    toggles["SBDisableSpecularEverywhere"] = true
+                    if springBoardWritable {
+                        toggles["SBDisableSpecularEverywhere"] = true
+                        toggles["SBExcludeAllClearGlassShadows"] = true
+                    }
                     toggles["SolariumDisableOuterRefraction"] = true
                     toggles["SolariumAllowHDR"] = true
-                    toggles["SBExcludeAllClearGlassShadows"] = true
                 }
                 presetButton("清空勾选", icon: "arrow.counterclockwise", tint: .orange) {
                     for item in SolariumCatalog.allSwitches { toggles[item.key] = false }
@@ -925,8 +1236,16 @@ struct SolariumLabView: View {
 
     private var opticalCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("亮边高光与光学质感精调", systemImage: "sun.max.fill")
-                .font(.subheadline.weight(.semibold))
+            HStack {
+                Label("亮边高光与光学质感精调", systemImage: "sun.max.fill")
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 6)
+                springBoardAccessBadge
+            }
+
+            if accessible && !springBoardWritable {
+                springBoardReadOnlyBanner
+            }
 
             switchList(SolariumCatalog.opticalSwitches)
 
@@ -986,12 +1305,54 @@ struct SolariumLabView: View {
 
     private var surfaceCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("桌面与锁屏玻璃细节", systemImage: "apps.iphone")
-                .font(.subheadline.weight(.semibold))
+            HStack {
+                Label("桌面与锁屏玻璃细节", systemImage: "apps.iphone")
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 6)
+                springBoardAccessBadge
+            }
+            if accessible && !springBoardWritable {
+                springBoardReadOnlyBanner
+            }
             switchList(SolariumCatalog.surfaceSwitches)
         }
         .padding(16)
         .gkGlassSurface(cornerRadius: 24, interactive: false)
+    }
+
+    @ViewBuilder
+    private var springBoardAccessBadge: some View {
+        if accessible {
+            Text(springBoardWritable ? "SpringBoard 可写" : "沙盒只读")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(springBoardWritable ? Color.green : Color.orange)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    (springBoardWritable ? Color.green : Color.orange).opacity(0.14),
+                    in: Capsule()
+                )
+        }
+    }
+
+    private var springBoardReadOnlyBanner: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "lock.shield.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .padding(.top, 1)
+            Text("当前沙盒环境对 com.apple.springboard.plist 无写权限（\(springBoardNote.isEmpty ? "EPERM" : springBoardNote)），标记「需无沙盒」的桌面 / 锁屏开关仅在无沙盒环境（如 TrollStore）生效。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.22), lineWidth: 0.65)
+        )
     }
 
     private var fallbackCard: some View {
@@ -1014,10 +1375,21 @@ struct SolariumLabView: View {
     private func switchList(_ items: [SolariumSwitchSpec]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                let locked = item.isSpringBoard && !springBoardWritable
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .font(.footnote.weight(.medium))
+                        HStack(spacing: 6) {
+                            Text(item.title)
+                                .font(.footnote.weight(.medium))
+                            if locked {
+                                Text("需无沙盒")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.orange)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(Color.orange.opacity(0.14), in: Capsule())
+                            }
+                        }
                         Text(item.detail)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -1036,8 +1408,9 @@ struct SolariumLabView: View {
                     ))
                     .labelsHidden()
                     .tint(.blue)
-                    .disabled(busy)
+                    .disabled(busy || locked)
                 }
+                .opacity(locked ? 0.56 : 1.0)
                 .padding(.vertical, 9)
                 .padding(.horizontal, 12)
                 if idx < items.count - 1 {
@@ -1053,42 +1426,70 @@ struct SolariumLabView: View {
     }
 
     private var actionCard: some View {
-        GKGlassContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                Button {
-                    GKHaptic.soft()
-                    applyNow()
-                } label: {
-                    Label(busy ? "处理中…" : "应用更改", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(busy || !accessible)
+        VStack(spacing: 10) {
+            GKGlassContainer(spacing: 10) {
+                HStack(spacing: 10) {
+                    Button {
+                        GKHaptic.soft()
+                        applyNow()
+                    } label: {
+                        Label(busy ? "处理中…" : "应用更改", systemImage: "checkmark.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(busy || !accessible)
 
-                Button {
-                    GKHaptic.soft()
-                    restoreNow()
-                } label: {
-                    Label("恢复默认", systemImage: "arrow.uturn.backward")
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
+                    Button {
+                        GKHaptic.soft()
+                        restoreNow()
+                    } label: {
+                        Label("恢复默认", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glass)
+                    .tint(.orange)
+                    .disabled(busy || !accessible)
                 }
-                .buttonStyle(.glass)
-                .tint(.orange)
-                .disabled(busy || !accessible)
             }
+
+            Button {
+                GKHaptic.light()
+                showRespringConfirm = true
+            } label: {
+                Label("注销桌面（刷新 SpringBoard）", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+            .tint(.cyan)
+            .disabled(busy)
         }
     }
 
     private var resultBanner: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: statusOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(statusOK ? Color.green : Color.orange)
-            Text(statusText)
-                .font(.footnote)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: statusOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(statusOK ? Color.green : Color.orange)
+                Text(statusText)
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            if statusOK {
+                Button {
+                    GKHaptic.light()
+                    showRespringConfirm = true
+                } label: {
+                    Label("立即注销桌面", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.glass)
+                .controlSize(.small)
+                .tint(.cyan)
+            }
         }
         .padding(14)
         .gkGlassSurface(cornerRadius: 20, interactive: false, tint: (statusOK ? Color.green : Color.orange).opacity(0.12))
@@ -1117,6 +1518,8 @@ struct SolariumLabView: View {
             let snap = SolariumStoreEngine.load()
             DispatchQueue.main.async {
                 accessible = snap.accessible
+                springBoardWritable = snap.springBoardWritable
+                springBoardNote = snap.springBoardNote
                 toggles = snap.toggles
                 customSpecular = snap.customSpecularOpacity
                 specularOpacity = snap.specularOpacity
@@ -1153,6 +1556,8 @@ struct SolariumLabView: View {
                 statusOK = res.ok
                 statusText = res.message
                 logText = res.log
+                springBoardWritable = snap.springBoardWritable
+                springBoardNote = snap.springBoardNote
                 toggles = snap.toggles
                 hasBackup = snap.hasBackup
                 busy = false
@@ -1171,6 +1576,8 @@ struct SolariumLabView: View {
                 statusOK = res.ok
                 statusText = res.message
                 logText = res.log
+                springBoardWritable = snap.springBoardWritable
+                springBoardNote = snap.springBoardNote
                 toggles = snap.toggles
                 customSpecular = snap.customSpecularOpacity
                 specularOpacity = snap.specularOpacity

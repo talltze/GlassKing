@@ -41,7 +41,8 @@
 ### 2. 「系统」页 — 系统级液态玻璃（Solarium）光学实验室
 - **iOS 27 同图案明暗自适应实时预览**：内置浅色（暖钛灰）与深色（深曜石紫）像素级同构波形壁纸，随系统深浅模式零位移平滑切换；顶部居中原生「搜索」胶囊与「电话 / Safari / 信息 / 音乐」4 图标液态玻璃程序坞默认启用真实系统 `.glassEffect(.clear)` 光学折射，拨动开关或滑块即时反馈视觉变化。
 - **情景预设与老 App 强开**：一键应用「强开老 App」「极简去亮边」「清空勾选」；支持跳过旧版 SDK 检查、覆盖开发者禁用液态玻璃标记与跳过硬件门控检查，让采用系统原生控件的旧版或未适配 App 也能呈现液态玻璃。
-- **光学与桌面细节精调**：支持去除 Dock / 文件夹 / 小组件 / 全局亮边高光、关闭外圈折射与 HDR 刺眼反光、去除透明玻璃阴影、扁平化主屏幕图标、锁屏玻璃控制，以及悬浮高光不透明度与非聚焦边框透明度 / 线宽滑块微调。修改后自动刷新系统偏好缓存并留存原始基线，随时一键恢复默认。
+- **光学与桌面细节精调与权限自检**：支持去除 Dock / 文件夹 / 小组件 / 全局亮边高光、关闭外圈折射与 HDR 刺眼反光、去除透明玻璃阴影、扁平化主屏幕图标、锁屏玻璃控制，以及悬浮高光不透明度与非聚焦边框透明度 / 线宽滑块微调；采用 POSIX 原地写入并同步刷新双域偏好缓存（`cfprefsd`），自动探测 `com.apple.springboard.plist` 写权限并清晰标识「SpringBoard 可写 / 沙盒只读 / 需无沙盒」状态。
+- **一键注销桌面（刷新 SpringBoard）**：内置基于 `NeoSpring` 的 WebKit 软注销按钮（带确认弹窗、取消按钮与超时兜底提示），修改系统偏好后可就地触发桌面刷新。
 
 ### 3. 「设置」页 — 全量液态玻璃化与完整数据保护
 - **统一液态玻璃视觉 & 零发热渲染**：设置页与所有二级页面均融入静态 GPU 零模糊极光画布（支持「晴空冰蓝 / 极光薄荷 / 暖阳琥珀 / 纯净极简」4 套色调，切换即刻实时预览），静止自动降频，告别前台发热与异常耗电。
@@ -100,8 +101,8 @@ chmod +x scripts/build.sh
 GK_OUT=./GlassKing.ipa ./scripts/build.sh
 ```
 
-- 依赖环境：macOS + Xcode（含 iOS 26 SDK）。
-- 推送 `v*` 标签至 GitHub 时，Actions 会自动在 `macos-26-intel` 上编译并发布附带 `GlassKing.ipa` 与 SHA-256 的 GitHub Release。
+- 依赖环境：macOS + Xcode（含 iOS 26 SDK）；脚本内置多核并行编译（ObjC / 异步 Zstd / SwiftUI），CI 工作流启用 `actions/cache` 缓存目标文件与模块缓存以缩短构建耗时。
+- 推送 `v*` 标签或通过 `workflow_dispatch` 传入 `release_tag` 时，GitHub Actions 会自动在 `macos-26-intel` 上编译并发布附带 `GlassKing.ipa` 与 SHA-256 的 GitHub Release。
 
 ---
 
@@ -121,6 +122,7 @@ GK_OUT=./GlassKing.ipa ./scripts/build.sh
 - **[ForceDuoApp](https://github.com/34306/ForceDuoApp)** — `34306` · GPL-3.0
 - **[Samae](https://github.com/Mikasa-san/Samae)** — `Mikasa-san` · GPL-3.0
 - **[plug](https://github.com/cobradagoat/plug)** — `cobradagoat` · GPL-3.0
+- **[NeoSpring](https://github.com/rooootdev/neospring)** — `rooootdev` / `neonmodder123` / `skadz108` · GPL-3.0
 - **[Zstandard](https://github.com/facebook/zstd)** — Meta (`facebook/zstd`) · BSD-3-Clause
 
 本项目基于 [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE) 免费开源发布。所有目标应用的名称、图标与商标权利均归各自权利人所有。

@@ -76,12 +76,17 @@ CoolApk主页：@温度不迷茫（http://www.coolapk.com/u/1514409）
     许可：GPL-3.0
     用途：Solarium 外圈折射、HDR 高光与非聚焦边框线宽等光学微调键参考。
 
-14. Zstandard 1.5.7 — Meta (facebook/zstd)
+14. NeoSpring — rooootdev / neonmodder123 / skadz108
+    仓库：https://github.com/rooootdev/neospring
+    许可：GPL-3.0
+    用途：系统页 WebKit 软注销（刷新 SpringBoard）实现参考。
+
+15. Zstandard 1.5.7 — Meta (facebook/zstd)
     仓库：https://github.com/facebook/zstd
     许可：BSD-3-Clause（全文见源码 Sources/ObjC/Vendor/Zstd/LICENSE）
     用途：内置单文件 Zstandard 编解码库，供 TikTok ttzip 归档使用。
 
-15. 其他致谢：Bilibili-GlassHelper、DP-GlassHelper、WQ Files (kolbicz)。
+16. 其他致谢：Bilibili-GlassHelper、DP-GlassHelper、WQ Files (kolbicz)。
 
 声明：
 - 所有目标应用的名称、商标、图标及相关界面权利归各自权利人所有。
