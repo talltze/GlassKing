@@ -1,0 +1,74 @@
+name: Build GlassKing IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build GlassKing (iOS 26, unsigned)
+    runs-on: macos-26-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          echo "iphoneos SDK: $(xcrun --sdk iphoneos --show-sdk-path)"
+
+      - name: IoSBosed & Store headers syntax check
+        run: |
+          set -euo pipefail
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          printf '#import "IoSBosed.h"\n#import "ZBStores.h"\nint main(void){ return 0; }\n' > "$RUNNER_TEMP/gk_check.m"
+          xcrun clang -fsyntax-only -fobjc-arc -x objective-c \
+            -I Sources/ObjC -I Sources/ObjC/IoSBosed \
+            -isysroot "$SDK" -miphoneos-version-min=26.0 -target arm64-apple-ios26.0 \
+            "$RUNNER_TEMP/gk_check.m"
+
+      - name: Build unsigned IPA
+        env:
+          GK_OUT: ${{ github.workspace }}/artifacts/GlassKing.ipa
+        run: |
+          mkdir -p artifacts
+          chmod +x ./scripts/build.sh
+          ./scripts/build.sh
+
+      - name: Upload IPA artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassKing-ipa
+          path: artifacts/GlassKing.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release on tag
+        if: success() && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          SHA256="$(shasum -a 256 artifacts/GlassKing.ipa | awk '{print $1}')"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/GlassKing.ipa --clobber
+          else
+            gh release create "$TAG" artifacts/GlassKing.ipa \
+              --title "玻璃大王 GlassKing ${TAG}" \
+              --notes "自动构建产物：\`GlassKing.ipa\`\n\n- SHA-256: \`${SHA256}\`\n- 适配设备：iOS, iPadOS 26.0+\n- 重签提示：保持权限（Entitlements）默认留空即可。"
+          fi

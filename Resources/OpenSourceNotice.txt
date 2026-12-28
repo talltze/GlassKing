@@ -1,0 +1,89 @@
+玻璃大王 (GlassKing) — 开源许可与上游致谢声明
+============================================================
+
+本项目以 GNU General Public License v3.0 (GPL-3.0) 免费开源发布。
+GitHub 仓库：https://github.com/talltze/GlassKing
+CoolApk主页：@温度不迷茫（http://www.coolapk.com/u/1514409）
+
+本项目整合了开源社区多位开发者的研究成果与代码实现，特此逐一署名致谢并保留原许可证：
+
+1. hotd0g — Simon Münch (lostfnm)
+   仓库：https://github.com/lostfnm/hotd0g
+   许可：GPL-3.0-or-later
+   用途：iOS 15.0–27.3 沙盒访问核心实现（Hotd0gShim）。
+
+2. worse_query — Taj C (forcequitOS)
+   仓库：https://github.com/forcequitOS/worse_query
+   许可：GPL-3.0-or-later
+   用途：iOS 26.0–27.3 beta 1 App Group 沙盒访问回退通道（worse_query_legacy）。
+
+3. GlassAssistant (玻璃助手 2.0.0 / 2.1.0) — ssdsl0126
+   仓库：https://github.com/ssdsl0126/GlassAssistant
+   许可：GPL-3.0-or-later
+   用途：TikTok 事务写入模型与防还原触发器、TikTokCodec (bplist/ttzip+Zstd)、
+         X 7 项液态玻璃灰度与多账号恢复引擎 (XFeatureArchive)、
+         Facebook / Messenger / Instagram 共享容器覆盖模型，以及 QQ / 淘宝 / 京东 / B站参考。
+
+4. GlassForSlabs (直板也要玻璃 v2.2) — VincentGan260
+   仓库：https://github.com/VincentGan260/GlassForSlabs
+   许可：GPL-3.0-or-later
+   用途：IoSBosed 统一模块注册与桥接框架、YouTube ColdConfig Protobuf 模块、
+         企业微信 Solarium 开关、TikTok 零登记索引与 settings 缓存同步、
+         iCloud 云盘备份镜像与多模块 Objective-C 实现。
+
+5. WCLab (微信实验室) — huami1314
+   仓库：https://github.com/huami1314/WCLab
+   许可：GPL-3.0-only
+   用途：微信实验缓存读写引擎（ExptStore / WCLabExptEngine）。
+
+6. WCDuoGlass — PIE-xu
+   仓库：https://github.com/PIE-xu/WCDuoGlass
+   许可：GPL-3.0-or-later
+   用途：直板 iPhone 微信/QQ 数据层液态玻璃开关先驱实现与 PBWire/WCSandbox 基础设施。
+
+7. WBDuoGlass — QQ1828848182
+   仓库：https://github.com/QQ1828848182/WBDuoGlass
+   许可：GPL-3.0
+   用途：微博 16.12.1 WBAB2 SDK 实验配置读写实现（WBABStore / WBSandbox）。
+
+8. LiquidGlassHelper (液态玻璃助手) — zhosix
+   仓库：https://github.com/zhosix/LiquidGlassHelper
+   许可：GPL-3.0
+   用途：TikTok 国际版与亚太版双包名适配与多应用参考。
+
+9. RedGlassSwitch — anothermio-pixel
+   仓库：https://github.com/anothermio-pixel/RedGlassSwitch-build-116
+   许可：GPL-3.0
+   用途：小红书液态玻璃激活配置与直板优化 profile 资料。
+
+10. ForceDuoApp 2.1 — 34306
+    仓库：https://github.com/34306/ForceDuoApp
+    许可：GPL-3.0
+    用途：免 iCloud 云盘场景下使用本地 Documents/.carrier 自动兜底载体改进（GPL-3.0 §5a）。
+
+11. Samae — Mikasa-san
+    仓库：https://github.com/Mikasa-san/Samae
+    许可：GPL-3.0
+    用途：iOS 26 原生 SwiftUI GlassEffectContainer / glassEffectID 液态玻璃组件封装参考。
+
+12. Facet — huami1314
+    仓库：https://github.com/huami1314/Facet
+    许可：GPL-3.0-only
+    用途：系统级 Solarium 全局液态玻璃强开与光学精调偏好键目录、实时预览及 cfprefsd 缓存刷新参考。
+
+13. plug — cobradagoat
+    仓库：https://github.com/cobradagoat/plug
+    许可：GPL-3.0
+    用途：Solarium 外圈折射、HDR 高光与非聚焦边框线宽等光学微调键参考。
+
+14. Zstandard 1.5.7 — Meta (facebook/zstd)
+    仓库：https://github.com/facebook/zstd
+    许可：BSD-3-Clause（全文见源码 Sources/ObjC/Vendor/Zstd/LICENSE）
+    用途：内置单文件 Zstandard 编解码库，供 TikTok ttzip 归档使用。
+
+15. 其他致谢：Bilibili-GlassHelper、DP-GlassHelper、WQ Files (kolbicz)。
+
+声明：
+- 所有目标应用的名称、商标、图标及相关界面权利归各自权利人所有。
+- 本工具仅修改本机已安装应用的本地配置，绝不上传任何个人或账号数据。
+- 仅供个人学习与技术研究，遵循 GNU GPL v3.0 免费开源分发。
