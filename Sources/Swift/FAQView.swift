@@ -86,6 +86,7 @@ struct FAQView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("常见问题与自查")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .task { runChecks() }
     }
 

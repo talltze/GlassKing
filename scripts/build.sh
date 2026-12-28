@@ -35,7 +35,7 @@ if [ -f Sources/ObjC/Vendor/Zstd/zstd.c ]; then
 fi
 
 echo "== 2/5 编译 SwiftUI =="
-(cd "$BUILD/swiftobj" && xcrun swiftc -sdk "$SDK" -target "$TARGET" -parse-as-library -O \
+(cd "$BUILD/swiftobj" && xcrun swiftc -j 4 -sdk "$SDK" -target "$TARGET" -parse-as-library -O \
   -I "$ROOT/Sources/ObjC" -I "$ROOT/Sources/ObjC/IoSBosed" \
   -import-objc-header "$ROOT/Sources/GlassKing-Bridging-Header.h" \
   -module-name "$APPNAME" -Xfrontend -disable-sandbox -c "$ROOT"/Sources/Swift/*.swift)

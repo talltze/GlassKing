@@ -95,6 +95,7 @@ struct BackupView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("备份与恢复")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if busy { ProgressView() }

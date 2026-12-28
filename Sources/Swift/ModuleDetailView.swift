@@ -93,7 +93,7 @@ struct ModuleDetailView: View {
     private static let xFeatureSpecs: [XFeatureSpec] = [
         .init(key: "ios_liquid_glass_redesign_enabled",
               title: "液态玻璃主界面",
-              detail: "总设计开关（自动写入 dummy_test1 校验与启动门控）"),
+              detail: "开启 X 液态玻璃整体界面设计"),
         .init(key: "ios_liquid_glass_tab_bar_no_highlights_enabled",
               title: "底栏无默认高亮基座",
               detail: "底栏默认清爽通透，与下一项联动开放官方高光设置"),
@@ -110,8 +110,8 @@ struct ModuleDetailView: View {
               title: "滚动液态玻璃覆盖渐变",
               detail: "信息流滚动时顶底栏渐进液态玻璃覆盖效果"),
         .init(key: "ios_jetfuel_liquid_glass_enabled",
-              title: "Jetfuel 液态玻璃组件",
-              detail: "开启新版 Jetfuel 界面的液态玻璃适配")
+              title: "新版组件液态玻璃",
+              detail: "开启新版界面组件的液态玻璃适配")
     ]
 
     var body: some View {
@@ -148,6 +148,7 @@ struct ModuleDetailView: View {
         }
         .navigationTitle(module.editionBadge.map { "\(module.title) · \($0)" } ?? module.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if running {
@@ -325,7 +326,7 @@ struct ModuleDetailView: View {
                     HStack(spacing: 6) {
                         Text("防还原保护")
                             .font(.subheadline.weight(.semibold))
-                        Text("SQLite 触发器")
+                        Text("防刷回")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.cyan)
                             .padding(.horizontal, 6)
@@ -426,7 +427,7 @@ struct ModuleDetailView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("底栏选中高光（当前账号本机偏好）")
                                         .font(.footnote.weight(.medium))
-                                    Text("直接切换 LiquidGlassTabBarHighlightsEnabled，与 X 外观设置同步")
+                                    Text("切换底栏选中高亮效果，与 X 外观设置实时同步")
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -647,13 +648,13 @@ struct ModuleDetailView: View {
         Group {
             switch module.kind {
             case .tiktok:
-                Text("操作包名：\(module.bundleID)。同一 SQLite 事务内同步三条记录与有效辅助缓存；若存在防还原触发器会自动事务解除并在成功后恢复。")
+                Text("操作包名：\(module.bundleID)。自动同步配置并支持防还原保护，写入后重新打开 TikTok 生效。")
             case .x:
                 Text("管理 7 项液态玻璃灰度与官方高光入口（Highlight selected tab 默认关闭，可在 X「设置和隐私 → 外观」中自由开关）。")
             case .instagram:
                 Text("按账号独立生效；切换样式后请关闭再开启一次生效。")
             case .messenger:
-                Text("通过共享 AppGroup 合并组 102680 参数 176，恢复时保留其他实验灰度。")
+                Text("开启 Messenger 悬浮底栏液态玻璃交互，恢复原始配置时不影响其他设置。")
             case .facebook:
                 Text("作用于当前安装的全部账号；带 Home 键设备仍受 Facebook 自身机型判定限制。")
             case .youtube:

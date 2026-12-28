@@ -12,7 +12,6 @@ struct SettingsView: View {
     @AppStorage("ZBPreferWorseQuery") private var preferWorseQuery = false
     @AppStorage(UpdateChecker.autoCheckKey) private var autoCheckUpdates = true
     @AppStorage(GKAuroraTheme.storageKey) private var auroraThemeRaw = GKAuroraTheme.skyBlue.rawValue
-    @AppStorage(SolariumCatalog.cachedActiveCountKey) private var solariumActiveCount = 0
 
     var body: some View {
         List {
@@ -165,25 +164,6 @@ struct SettingsView: View {
                 Text("切换应用背景的静态极光折射色调；零模糊渲染，不影响续航。")
             }
 
-            // 实验室工具
-            Section {
-                NavigationLink {
-                    SolariumLabView()
-                } label: {
-                    HStack {
-                        Label("系统液态玻璃（Solarium）", systemImage: "sparkles.rectangle.stack")
-                        Spacer()
-                        Text(solariumActiveCount > 0 ? "已启用 \(solariumActiveCount) 项" : "未开启")
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(solariumActiveCount > 0 ? Color.green : Color.secondary)
-                    }
-                }
-            } header: {
-                Text("系统液态玻璃")
-            } footer: {
-                Text("强开旧版或拒适配 App 的标准控件液态玻璃效果，并提供桌面高光、阴影与边框精调。")
-            }
-
             // 备份与恢复
             Section {
                 NavigationLink {
@@ -285,7 +265,7 @@ struct SettingsView: View {
         .listStyle(.insetGrouped)
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("设置")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 
     @ViewBuilder
@@ -370,6 +350,7 @@ struct SandboxTokenView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("沙盒 Token")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .onAppear(perform: reload)
     }
 
@@ -438,6 +419,7 @@ struct SandboxSettingsView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("沙盒设置")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .onAppear(perform: reload)
     }
 
@@ -470,6 +452,7 @@ struct CompatibilityView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("系统兼容性")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     private func tipRow(_ title: String, _ detail: String) -> some View {
@@ -500,6 +483,7 @@ struct InstallGuideView: View {
         .scrollEdgeEffectStyle(.soft, for: .vertical)
         .navigationTitle("重签安装指南")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     private func guideRow(_ idx: String, _ text: String) -> some View {

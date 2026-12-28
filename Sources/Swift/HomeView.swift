@@ -10,10 +10,7 @@ struct HomeView: View {
     @EnvironmentObject private var updater: UpdateChecker
     @State private var selectedCategory: AppCategory = .all
     @State private var searchText: String = ""
-    @State private var showSettings: Bool = false
     @State private var showSandboxQuick: Bool = false
-    @State private var showSolarium: Bool = false
-    @AppStorage(SolariumCatalog.cachedActiveCountKey) private var solariumActiveCount: Int = 0
     @State private var selecting: Bool = false
     @State private var selectedIDs: Set<String> = []
     @State private var upToDateFlash: Bool = false
@@ -48,9 +45,6 @@ struct HomeView: View {
                                 ))
                         }
                         heroCard
-                        if !selecting && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            solariumBannerCard
-                        }
                         categoryBar
                         if state.batchRunning && !state.batchProgressText.isEmpty {
                             batchBanner
@@ -75,7 +69,8 @@ struct HomeView: View {
             }
             .navigationTitle(selecting ? "已选 \(selectedIDs.count) 款应用" : GKBrand.name)
             .navigationBarTitleDisplayMode(.large)
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索应用名称或 Bundle ID…")
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "搜索应用名称或包名…")
+            .toolbar(selecting ? .hidden : .visible, for: .tabBar)
             .toolbar {
                 if selecting {
                     ToolbarItem(placement: .topBarLeading) {
@@ -112,7 +107,7 @@ struct HomeView: View {
                             Label("批量", systemImage: "checklist")
                         }
                     }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             GKHaptic.soft()
                             state.refreshSandboxAndInstalled()
@@ -125,14 +120,6 @@ struct HomeView: View {
                         }
                         .disabled(state.probingSandbox)
                         .accessibilityLabel("刷新沙盒与应用状态")
-
-                        Button {
-                            GKHaptic.light()
-                            showSettings = true
-                        } label: {
-                            Image(systemName: "gearshape.fill")
-                        }
-                        .accessibilityLabel("设置")
                     }
                 }
             }
@@ -145,28 +132,8 @@ struct HomeView: View {
             .navigationDestination(for: AppModule.self) { module in
                 ModuleDetailView(module: module)
             }
-            .navigationDestination(isPresented: $showSettings) {
-                SettingsView()
-            }
             .navigationDestination(isPresented: $showSandboxQuick) {
                 SandboxSettingsView()
-            }
-            .navigationDestination(isPresented: $showSolarium) {
-                SolariumLabView()
-            }
-            .onChange(of: showSolarium) { _, presented in
-                if !presented { refreshSolariumSummary() }
-            }
-            .fullScreenCover(isPresented: $state.showWelcome) {
-                WelcomeGlassView()
-                    .interactiveDismissDisabled()
-            }
-            .sheet(item: $updater.presentedRelease) { release in
-                UpdateSheetView(release: release)
-            }
-            .task {
-                await updater.checkOnLaunchIfNeeded()
-                refreshSolariumSummary()
             }
         }
     }
@@ -359,80 +326,6 @@ struct HomeView: View {
                 lineWidth: 0.65
             )
         )
-    }
-
-    // MARK: - 系统级液态玻璃通栏卡片（方案 A，带实时启用状态）
-
-    private var solariumBannerCard: some View {
-        Button {
-            GKHaptic.light()
-            showSolarium = true
-        } label: {
-            HStack(spacing: 13) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(LinearGradient(colors: [.cyan, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "sparkles.rectangle.stack.fill")
-                        .font(.title3)
-                        .foregroundStyle(.white)
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("系统液态玻璃")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text("强开旧版与拒适配 App · 光学精调")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 6)
-
-                Text(solariumActiveCount > 0 ? "已启用 \(solariumActiveCount) 项" : "未开启")
-                    .font(.caption2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(solariumActiveCount > 0 ? Color.green : Color.secondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(
-                        (solariumActiveCount > 0 ? Color.green.opacity(0.14) : Color.primary.opacity(0.055)),
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule().strokeBorder(
-                            (solariumActiveCount > 0 ? Color.green.opacity(0.24) : Color.primary.opacity(0.08)),
-                            lineWidth: 0.65
-                        )
-                    )
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .gkGlassSurface(
-                cornerRadius: 22,
-                interactive: true,
-                tint: solariumActiveCount > 0 ? Color.cyan.opacity(0.10) : Color.cyan.opacity(0.05)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func refreshSolariumSummary() {
-        DispatchQueue.global(qos: .utility).async {
-            let snap = SolariumStoreEngine.load()
-            if snap.accessible {
-                DispatchQueue.main.async {
-                    solariumActiveCount = snap.activeCount
-                }
-            }
-        }
     }
 
     // MARK: - 分类液态玻璃滑动胶囊栏

@@ -77,7 +77,7 @@ struct AppModule: Identifiable, Hashable {
     static let allModules: [AppModule] = [
         AppModule(
             id: "wechat", kind: .wechat, category: .social, title: "微信", editionBadge: nil,
-            subtitle: "按账号缓存开启 · 锁定防回写",
+            subtitle: "按账号开启 · 锁定防失效",
             tag: "熟悉的聊天，通透的新样式",
             detail: "整合 WCLab（huami1314）与 WCDuoGlass（PIE-xu）的微信实验缓存引擎，写入 clicfg_ios26_redesign_enabled；首次操作保存原始快照，开启后锁定缓存防微信写回，关闭时解锁并还原。",
             symbol: "message.fill",
@@ -98,8 +98,8 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "wecom", kind: .wecom, category: .social, title: "企业微信", editionBadge: "Solarium",
-            subtitle: "关闭旧外观回退 · 保留原生玻璃",
+            id: "wecom", kind: .wecom, category: .social, title: "企业微信", editionBadge: nil,
+            subtitle: "启用系统原生液态玻璃外观",
             tag: "让工作沟通也通透轻盈",
             detail: "企业微信 5.0.16 默认会在非折叠屏启动时把 UIKit 的 Solarium 标志改回 0。本模块在 WeAppCoreSDK 的 MemoryMappedKV（Documents/MMappedKV/mmkv.default）末尾追加 WWKLegacyUIKitAppearanceForceEnabled = -1 并重算 .crc，不改变 mmap 文件尺寸。",
             symbol: "briefcase.fill",
@@ -121,7 +121,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "qq", kind: .qq, category: .social, title: "QQ", editionBadge: nil,
-            subtitle: "按 QQ 号写入偏好 · 兼容旧版 MMKV",
+            subtitle: "按 QQ 号独立开启 · 兼容多版本",
             tag: "让日常交流多一点通透",
             detail: "按 QQ 号改写偏好 plist 的 qq_liquid_glass_enabled_<uin>（QQ 9.3.95+ NSUserDefaults 开关），并兼容双写旧版 MMKV 键；首次操作保存原始状态，还原时按账号恢复。",
             symbol: "bubble.left.and.bubble.right.fill",
@@ -143,7 +143,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "tiktok", kind: .tiktok, category: .media, title: "TikTok", editionBadge: "国际版",
-            subtitle: "美/欧区 · 事务同步 + 防还原触发器",
+            subtitle: "美/欧区适用 · 支持防还原保护",
             tag: "让短视频底栏轻盈悬浮",
             detail: "针对 TikTok 国际版（com.zhiliaoapp.musically）的 TTKTabBarLiquidGlassConfig：在同一 SQLite 事务内同步 groupData、persistDataKey 与 settings 三条记录及辅助 chunk/__metadata，支持 bplist 与 ttzip(Zstd) 双封装、零登记索引兼容，以及独立的防还原 SQLite 触发器保护开关。",
             symbol: "music.note",
@@ -166,7 +166,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "tiktokAme", kind: .tiktok, category: .media, title: "TikTok", editionBadge: "亚太版",
-            subtitle: "日/韩/东南亚/台区 · 事务同步 + 防还原",
+            subtitle: "日/韩/东南亚/台区 · 支持防还原",
             tag: "亚太区短视频底栏同样通透",
             detail: "针对 TikTok 亚太版（com.ss.iphone.ugc.Ame）独立适配：同一 SQLite 事务同步 UnifyStorage.sqlite 三条记录与辅助缓存，自动兼容防还原触发器（彻底修复 changes=0 报错），并支持独立开关防还原保护。与国际版完全隔离，互不串备份。",
             symbol: "music.note",
@@ -189,7 +189,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "x", kind: .x, category: .community, title: "X", editionBadge: "7项灰度",
-            subtitle: "多账号选择 · 7 项液态玻璃 + 官方高光入口",
+            subtitle: "多账号切换 · 7 项灰度自由组合",
             tag: "让时间线与快捷操作通透悬浮",
             detail: "移植 GlassAssistant 2.1.0 完整 X 引擎：支持识别本机所有已登录 X 账号，写入全部 7 项液态玻璃布尔灰度（主开关、快捷发帖、帖子缩放、滚动覆盖、Jetfuel 与官方高光入口）及校验串，并同步当前账号的官方高光开关入口（默认关闭高光，可在 X 外观设置中自由开关）。",
             symbol: "xmark",
@@ -212,7 +212,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "xhs", kind: .xhs, category: .community, title: "小红书", editionBadge: "双模式",
-            subtitle: "直板优化 / 全局版 · JSON + MMKV v3",
+            subtitle: "直板优化 / 全局 · iOS 27.1+",
             tag: "让发现页多一份清透",
             detail: "同步改写 representation JSON 与 MMKV v3，写入玻璃开关与折叠判定数组 ios_device_foldable_arr。提供「直板优化版（保留直板笔记/搜索/视频布局）」与「全局版」双模式，写入后不锁文件避免 MMKV 异常；仅支持 iOS 27.1+，建议开启前开启飞行模式断网操作。",
             symbol: "book.fill",
@@ -233,8 +233,8 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "weibo", kind: .weibo, category: .community, title: "微博", editionBadge: "WBAB2",
-            subtitle: "账号优先双字典 · 清理版本拦截",
+            id: "weibo", kind: .weibo, category: .community, title: "微博", editionBadge: nil,
+            subtitle: "支持多账号 · 自动防配置覆盖",
             tag: "开启本地液态玻璃实验底栏",
             detail: "按微博 16.12.1+ WBAB2 SDK 路径改写 Library/Preferences 下账号优先实验表，同步写入 server 字典与最高优先级 manual 字典，并移除版本字典里可能让实验失效的同键，首次保存快照并冻结缓存防写回。",
             symbol: "text.bubble.fill",
@@ -256,7 +256,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "instagram", kind: .instagram, category: .social, title: "Instagram", editionBadge: "多账号",
-            subtitle: "按账号开启 · 系统原生 / 自制双样式",
+            subtitle: "按账号开启 · 原生 / 自制双样式",
             tag: "为每个账号定制玻璃悬浮底栏",
             detail: "自动定位 group.com.burbn.instagram 共享容器与账号目录，仅合并 mc_overrides.json 中组 98398:ig_ios_igds_lucent_m1 参数 1（tab_bar_style）：2 = 系统原生液态玻璃（推荐），1 = Instagram 自制样式，0 = 关闭。",
             symbol: "camera.fill",
@@ -277,7 +277,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "facebook", kind: .facebook, category: .social, title: "Facebook", editionBadge: nil,
-            subtitle: "共享容器覆盖 · 系统原生玻璃底栏",
+            subtitle: "开启系统原生悬浮玻璃底栏",
             tag: "开启系统原生悬浮玻璃底栏",
             detail: "自动识别 group.com.facebook.Facebook 共享容器，校验参数映射后仅合并 mobileconfig/mc_overrides.json 组 80843 参数 0（enable_floating_tab_bar_infra）与 139（use_native_tab_bar），作用于当前安装全部账号。",
             symbol: "person.2.fill",
@@ -297,9 +297,9 @@ struct AppModule: Identifiable, Hashable {
             ]
         ),
         AppModule(
-            id: "messenger", kind: .messenger, category: .social, title: "Messenger", editionBadge: "新增",
-            subtitle: "共享容器覆盖 · 浮动底栏液态交互",
-            tag: "全新收录 Meta Messenger 玻璃底栏",
+            id: "messenger", kind: .messenger, category: .social, title: "Messenger", editionBadge: nil,
+            subtitle: "开启悬浮底栏液态玻璃交互",
+            tag: "让聊天底栏轻盈悬浮通透",
             detail: "移植自 GlassAssistant 2.1.0：自动识别 group.com.facebook.Messenger 共享 AppGroup 容器，仅合并 mobileconfig/mc_overrides.json 中组 102680:mios_liquid_glass 参数 176（floating_tab_bar_interactions），支持原子回读校验与逐项还原。",
             symbol: "bolt.horizontal.circle.fill",
             colors: [Color(red: 0.00, green: 0.60, blue: 1.00), Color(red: 0.63, green: 0.20, blue: 1.00), Color(red: 1.00, green: 0.32, blue: 0.50)],
@@ -320,7 +320,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "bili", kind: .bili, category: .media, title: "哔哩哔哩", editionBadge: "国内版",
-            subtitle: "自适应布局底栏 · 结构校验回滚",
+            subtitle: "开启自适应液态玻璃底栏",
             tag: "让追番与逛首页底栏更通透",
             detail: "改写 Library/Preferences/dd_core_data.plist 中的 dd.adaptive_layout.enabled 并写入 adaptive_layout.ios_models 兼容项，写入前校验结构，失败自动回滚。与国际版完全独立。",
             symbol: "play.tv.fill",
@@ -341,7 +341,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "biliIntl", kind: .bili, category: .media, title: "bilibili", editionBadge: "国际版",
-            subtitle: "海外版自适应底栏 · 独立备份",
+            subtitle: "海外版适配 · 自适应玻璃底栏",
             tag: "海外版底栏同样清透优雅",
             detail: "独立适配 bilibili 国际版（com.bilibili.inter），改写 dd_core_data.plist 的自适应布局开关与机型兼容数组，与国内版互不影响。",
             symbol: "globe.americas.fill",
@@ -362,7 +362,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "youtube", kind: .youtube, category: .media, title: "YouTube", editionBadge: "播放器",
-            subtitle: "ColdConfig Protobuf · 播放控制栏玻璃",
+            subtitle: "开启播放器与控制栏液态玻璃",
             tag: "让播放器控制栏与迷你栏通透折射",
             detail: "解析 Library/Application Support/com.youtube.AppScoped.BlobStore/[coldConfigGroup]data 的 NSKeyedArchiver 与 ColdConfig Protobuf，仅精准替换实验标志 0x2ba0165（enableLiquidGlassEffect=true）与 0x2ba0166（liquidGlassEffectStyle=2 clear），不破坏其他配置也不锁定文件。",
             symbol: "play.rectangle.fill",
@@ -383,7 +383,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "taobao", kind: .taobao, category: .lifestyle, title: "淘宝", editionBadge: nil,
-            subtitle: "orange_storage 6 键联动 · 系统玻璃底栏",
+            subtitle: "开启系统原生液态玻璃底栏",
             tag: "回归原生通透的系统液态玻璃底栏",
             detail: "同步改写 Documents/orange_storage 下 TBUIKitConfig 与 launch 缓存中的 6 个底栏控制键（关闭 DeprecatedSystemTabV2 等自定义底栏开关、开启系统底栏玻璃叠加与触摸优先级），不区分账号。",
             symbol: "bag.fill",
@@ -405,7 +405,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "jd", kind: .jd, category: .lifestyle, title: "京东", editionBadge: nil,
-            subtitle: "主题 + 灰度 + 偏好导航三处同步",
+            subtitle: "开启底部导航液态玻璃效果",
             tag: "让熟悉的购物底栏轻盈悬浮",
             detail: "同步更新主题缓存 result 导航字段、灰度文件 GlassEffectAdapter.Switch.enable 与 JDTabBar.AINavStartVersion.value、以及偏好中的 JDTabBar_theme_nextNavType 字典；仅锁定灰度文件避免回写。",
             symbol: "cart.fill",
@@ -426,7 +426,7 @@ struct AppModule: Identifiable, Hashable {
         ),
         AppModule(
             id: "dp", kind: .dp, category: .lifestyle, title: "大众点评", editionBadge: nil,
-            subtitle: "Halo 配置补丁 · 自动冻结与解冻",
+            subtitle: "开启首页液态玻璃底栏 · 防回写",
             tag: "为探店底栏打开液态玻璃",
             detail: "定位 dp_halo_config_storage 下的 Halo_cip_key_newparam，把 enable_home_liquid_tabbar 布尔值改为 true；写入前完整备份原文件并标记不可变，还原时自动解冻恢复。",
             symbol: "fork.knife",

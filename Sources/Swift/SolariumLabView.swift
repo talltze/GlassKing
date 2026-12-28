@@ -653,6 +653,7 @@ private struct SolariumLivePreviewCard: View {
 }
 
 struct SolariumLabView: View {
+    @EnvironmentObject private var state: AppState
     @State private var accessible = true
     @State private var toggles: [String: Bool] = [:]
     @State private var customSpecular = false
@@ -700,7 +701,7 @@ struct SolariumLabView: View {
             .scrollEdgeEffectStyle(.soft, for: .vertical)
         }
         .navigationTitle("系统液态玻璃")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -714,6 +715,9 @@ struct SolariumLabView: View {
             }
         }
         .task { reload() }
+        .onChange(of: state.sandboxRoute) { _, _ in
+            reload()
+        }
     }
 
     private var livePreviewSection: some View {
@@ -732,7 +736,7 @@ struct SolariumLabView: View {
                 rimAlpha: customSpecular ? specularOpacity : 0.38,
                 borderLineWidth: customWidth ? borderWidth : 1.25
             )
-            Text("通过 hotd0g 读写全局系统偏好并刷新 cfprefsd 缓存（参考 Facet / Samae / plug）。强开三键仅对使用系统标准 UIKit / SwiftUI 控件的 App 有效，首次修改自动留存基线。")
+            Text("强开三键适用于采用系统原生控件的旧版或未适配 App；首次修改自动留存基线，随时可一键恢复（方案参考 Facet / Samae / plug）。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
