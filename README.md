@@ -136,4 +136,4 @@ GK_OUT=./GlassKing.ipa ./scripts/build.sh
 ---
 
 - **GitHub 仓库**：https://github.com/talltze/GlassKing
-- **CoolApk 主页**：[@温度不迷茫](http://www.coolapk.com/u/1514409)（http://www.coolapk.com/u/1514409）
+- **CoolApk 主页**：[@温度不迷茫](http://www.coolapk.com/u/1514409)
