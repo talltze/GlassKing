@@ -127,6 +127,12 @@ GK_OUT=./GlassKing.ipa ./scripts/build.sh
 
 本项目基于 [**GNU General Public License v3.0 (GPL-3.0)**](LICENSE) 免费开源发布。所有目标应用的名称、图标与商标权利均归各自权利人所有。
 
+
+## Contributors
+
+- **[talltze](https://github.com/talltze)** — 项目维护与需求设计
+- **[Gemini](https://github.com/apps/gemini-code-assist)**（`gemini-code-assist[bot]`）— AI 协同开发与测试
+
 ---
 
 - **GitHub 仓库**：https://github.com/talltze/GlassKing
