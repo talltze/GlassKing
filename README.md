@@ -5,7 +5,7 @@
 # 玻璃大王 · GlassKing
 
 **为 iOS / iPadOS 应用与系统解锁原生液态玻璃体验**  
-纯本地配置 · 零注入 · 零越狱 · 原生 iOS 26 液态玻璃交互界面
+纯本地配置 · 零注入 · 零越狱 
 
 [![Platform](https://img.shields.io/badge/Platform-iOS%20%7C%20iPadOS%2026%2B-0A84FF?style=flat-square&logo=apple)](https://github.com/talltze/GlassKing/releases/latest)
 [![Release](https://img.shields.io/github/v/release/talltze/GlassKing?style=flat-square&color=34C759&label=Latest)](https://github.com/talltze/GlassKing/releases/latest)
